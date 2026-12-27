@@ -38,7 +38,7 @@ PROJECT SETUP (must open and build in Android Studio without edits):
 - Gradle Kotlin DSL (settings.gradle.kts, build.gradle.kts, app/build.gradle.kts),
   version catalog libs.versions.toml.
 - Recent stable AGP and Kotlin with the Compose compiler plugin, Compose BOM, Material 3.
-- compileSdk 35, targetSdk 35, minSdk 24. Package: com.khai.watersort. App name: "Water Sort 3D"
+- compileSdk 37, targetSdk 37, minSdk 24. Package: com.khai.watersort. App name: "Water Sort 3D"
 - Include gradle/wrapper/gradle-wrapper.properties, gradle.properties, .gitignore for Android.
 - Architecture: single Activity, MVVM (ViewModel + StateFlow), Navigation Compose.
   Keep game logic in pure Kotlin classes with no Android imports so it can be unit tested.
@@ -65,7 +65,7 @@ Từ AI Studio dùng tính năng **GitHub sync**, tạo repo **`kh4i-dev/minigam
 
 ## Bước 5. Pull (clone) về máy và biên dịch ra APK
 
-Clone repo về thư mục bài tập `E:\HOC TAP\Bai-Tap\minigame-puzzle-hub`, checkout nhánh `v2`. Trên máy cài **Android SDK** (platform 35, build-tools 36.0.0), tạo `debug.keystore` cho signing debug (AI Studio không sinh được file nhị phân này), rồi biên dịch bằng **Gradle** — cùng hệ build mà Android Studio dùng:
+Clone repo về thư mục bài tập `E:\HOC TAP\Bai-Tap\minigame-puzzle-hub`, checkout nhánh `v2`. Trên máy cài **Android SDK** (platform 37, build-tools 36.0.0), tạo `debug.keystore` cho signing debug (AI Studio không sinh được file nhị phân này), rồi biên dịch bằng **Gradle** — cùng hệ build mà Android Studio dùng:
 
 ```bash
 git clone https://github.com/kh4i-dev/minigame-puzzle-hub
