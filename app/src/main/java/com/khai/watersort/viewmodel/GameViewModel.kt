@@ -4,7 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.khai.watersort.data.ProgressRepository
+import com.khai.watersort.games.GameId
 import com.khai.watersort.logic.GameEngine
+import com.khai.watersort.logic.RandomLevels
+import com.khai.watersort.logic.WaterSortSolver
+import com.khai.watersort.games.Stars
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import com.khai.watersort.logic.Levels
 import com.khai.watersort.logic.PourResult
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +28,12 @@ import kotlinx.coroutines.launch
 class GameViewModel(
     initialLevel: Int,
     private val progressRepository: ProgressRepository,
+    private val randomMode: Boolean = false,
+    /** Khi khác null: đang chơi màn Hành trình có chỉ số này (dùng màn Xếp nước [initialLevel]). */
+    private val journeyIndex: Int? = null,
 ) : ViewModel() {
-    private val engine = GameEngine(Levels.byNumber(initialLevel))
+    private val engine = GameEngine(Levels.byNumber(initialLevel.coerceAtLeast(1)))
+    private var currentMinimumMoves: Int? = null
     private var animationToken = 0L
     private var pendingPourResult: PourResult? = null
 
@@ -30,19 +41,37 @@ class GameViewModel(
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
     init {
-        refreshBestMoves(initialLevel)
+        if (randomMode) {
+            newRandomLevel()
+        } else {
+            refreshBestMoves(initialLevel)
+            computeMinimumMoves()
+        }
+    }
+
+    /** Tính số bước tối thiểu của màn hiện tại trên luồng nền (dùng để chấm sao). */
+    private fun computeMinimumMoves() {
+        val start = engine.state
+        viewModelScope.launch {
+            val min = withContext(Dispatchers.Default) { WaterSortSolver.minimumMoves(start) }
+            currentMinimumMoves = min
+            _uiState.update { if (it.level == start.level) it.copy(minimumMoves = min) else it }
+        }
     }
 
     private fun buildInitialUiState(levelNumber: Int): GameUiState {
-        val levelData = Levels.byNumber(levelNumber)
+        val levelData = if (randomMode) null else Levels.byNumber(levelNumber)
         return GameUiState(
-            level = levelData.number,
-            colorCount = levelData.colorCount,
+            level = levelData?.number ?: RandomLevels.RANDOM_LEVEL_NUMBER,
+            colorCount = levelData?.colorCount ?: engine.state.tubes.flatMap { it.layers }.toSet().size,
             tubes = engine.state.tubes,
             moves = engine.state.moves,
             canUndo = engine.canUndo,
             undoDepth = engine.undoDepth,
             addedTubeUsed = engine.state.addedTubeUsed,
+            isRandom = randomMode,
+            isGenerating = randomMode && currentMinimumMoves == null,
+            minimumMoves = currentMinimumMoves,
         )
     }
 
@@ -51,7 +80,7 @@ class GameViewModel(
             val progress = progressRepository.progressFlow.first()
             _uiState.update { state ->
                 if (state.level == levelNumber) {
-                    state.copy(bestMovesForLevel = progress.bestMoves[levelNumber])
+                    state.copy(bestMovesForLevel = progress.bestFor(currentGame, levelKey(levelNumber)))
                 } else {
                     state
                 }
@@ -59,12 +88,49 @@ class GameViewModel(
         }
     }
 
+    private val currentGame: GameId get() = if (randomMode) GameId.WATER_SORT_RANDOM else GameId.WATER_SORT
+
+    /** Chế độ ngẫu nhiên lưu mọi ván vào "màn 1" của GameId.WATER_SORT_RANDOM. */
+    private fun levelKey(levelNumber: Int): Int = if (randomMode) 1 else levelNumber
+
+    /**
+     * Tạo một ván Khó ngẫu nhiên mới. Việc tạo và kiểm tra (chạy bộ giải BFS) làm trên luồng nền
+     * (Dispatchers.Default) để giao diện không bị đứng; trong lúc đó màn hình hiện vòng chờ.
+     */
+    fun newRandomLevel() {
+        if (!randomMode) return
+        currentMinimumMoves = null
+        _uiState.update {
+            it.copy(
+                isGenerating = true,
+                isWon = false,
+                isNewRecord = false,
+                selectedTubeIndex = null,
+                activePour = null,
+                shake = null,
+                isAnimating = false,
+            )
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                RandomLevels.generate(Random(System.nanoTime()))
+            }
+            engine.loadLevel(result.level)
+            pendingPourResult = null
+            currentMinimumMoves = result.minimumMoves
+            _uiState.value = buildInitialUiState(RandomLevels.RANDOM_LEVEL_NUMBER)
+            refreshBestMoves(RandomLevels.RANDOM_LEVEL_NUMBER)
+        }
+    }
+
     fun loadLevel(levelNumber: Int) {
         val levelData = Levels.byNumber(levelNumber)
         engine.loadLevel(levelData)
         pendingPourResult = null
+        currentMinimumMoves = null
         _uiState.value = buildInitialUiState(levelData.number)
         refreshBestMoves(levelData.number)
+        computeMinimumMoves()
     }
 
     /**
@@ -73,7 +139,7 @@ class GameViewModel(
      */
     fun onTubeTapped(index: Int) {
         val current = _uiState.value
-        if (current.isAnimating || current.isWon) return
+        if (current.isAnimating || current.isWon || current.isGenerating) return
         if (index !in current.tubes.indices) return
 
         val selected = current.selectedTubeIndex
@@ -147,11 +213,18 @@ class GameViewModel(
 
         if (won) {
             viewModelScope.launch {
-                val isNewBest = progressRepository.recordWin(
-                    level = nextState.level,
+                val journey = journeyIndex
+                if (journey != null) {
+                    val stars = Stars.of(nextState.moves, currentMinimumMoves ?: nextState.moves)
+                    progressRepository.recordJourneyResult(journey, stars)
+                }
+                val key = levelKey(nextState.level)
+                val isNewBest = progressRepository.recordMiniGameWin(
+                    game = currentGame,
+                    level = key,
                     moves = nextState.moves,
                 )
-                val latestBest = progressRepository.progressFlow.first().bestMoves[nextState.level]
+                val latestBest = progressRepository.progressFlow.first().bestFor(currentGame, key)
                 _uiState.update {
                     it.copy(
                         isNewRecord = isNewBest,
@@ -194,7 +267,7 @@ class GameViewModel(
     }
 
     fun restart() {
-        if (_uiState.value.isAnimating) return
+        if (_uiState.value.isAnimating || _uiState.value.isGenerating) return
         engine.restart()
         pendingPourResult = null
         val reset = engine.state
@@ -216,7 +289,7 @@ class GameViewModel(
 
     fun addExtraTube() {
         val current = _uiState.value
-        if (current.isAnimating || current.addedTubeUsed || current.isWon) return
+        if (current.isAnimating || current.addedTubeUsed || current.isWon || current.isGenerating) return
         if (!engine.addExtraTube()) return
         val updated = engine.state
         _uiState.update {
@@ -233,10 +306,12 @@ class GameViewModel(
     class Factory(
         private val initialLevel: Int,
         private val progressRepository: ProgressRepository,
+        private val randomMode: Boolean = false,
+        private val journeyIndex: Int? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return GameViewModel(initialLevel, progressRepository) as T
+            return GameViewModel(initialLevel, progressRepository, randomMode, journeyIndex) as T
         }
     }
 }

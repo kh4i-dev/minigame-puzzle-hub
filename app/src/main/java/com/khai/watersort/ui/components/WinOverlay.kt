@@ -4,6 +4,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,14 +72,17 @@ fun WinOverlayDialog(
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
     onMenu: () -> Unit,
+    hasNextLevel: Boolean = level < Levels.count,
+    allClearedMessage: String? = null,
+    nextLabel: String? = null,
+    stars: Int? = null,
 ) {
-    val hasNextLevel = level < Levels.count
     val popScale = remember { Animatable(0.84f) }
     val confettiProgress = remember { Animatable(0f) }
 
     LaunchedEffect(level, moves) {
         popScale.animateTo(1f, animationSpec = tween(260, easing = FastOutSlowInEasing))
-        confettiProgress.animateTo(1f, animationSpec = tween(1400, easing = LinearEasing))
+        confettiProgress.animateTo(1f, animationSpec = tween(2200, easing = LinearEasing))
     }
 
     Box(
@@ -88,23 +97,38 @@ fun WinOverlayDialog(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle Canvas particle celebration drawn behind the card
+        // Pháo giấy có vật lý đơn giản: bắn tung lên, chịu trọng lực và lực cản không khí,
+        // mỗi mảnh tự xoay và lật (co giãn bề ngang) nên trông như giấy thật đang rơi.
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val t = confettiProgress.value
+            val t = confettiProgress.value * 2.2f // giây mô phỏng
             val cx = size.width / 2f
-            val cy = size.height * 0.42f
-            val count = 28
+            val cy = size.height * 0.40f
+            val count = 46
+            val gravity = 900f
+            val drag = 1.6f
             for (i in 0 until count) {
-                val angle = (i.toFloat() / count) * (Math.PI * 2.0)
-                val speed = 180f + (i % 5) * 90f
-                val dx = cos(angle).toFloat() * speed * t
-                val dy = sin(angle).toFloat() * speed * t + 260f * t * t
+                val seed = (i * 7919) % 1000 / 1000f
+                val angle = (i.toFloat() / count) * (Math.PI * 2.0) + seed
+                val speed = 520f + seed * 620f
+                val vx = cos(angle).toFloat() * speed
+                val vy = sin(angle).toFloat() * speed - 380f
+                // Nghiệm của chuyển động có lực cản tuyến tính: x = v/k (1 - e^(-kt))
+                val decay = (1f - kotlin.math.exp(-drag * t)) / drag
+                val x = cx + vx * decay
+                val y = cy + vy * decay + gravity * (t / drag - decay / drag)
                 val palette = WaterColors.liquid(i % WaterColors.liquids.size)
-                drawCircle(
-                    color = palette.top.copy(alpha = (1f - t * 0.78f).coerceIn(0f, 1f)),
-                    radius = (6f + (i % 4) * 2.5f) * (1f - t * 0.3f),
-                    center = Offset(cx + dx, cy + dy),
-                )
+                val alpha = (1f - (confettiProgress.value - 0.65f).coerceAtLeast(0f) / 0.35f).coerceIn(0f, 1f)
+                val spin = (seed * 720f + t * (240f + seed * 520f)) % 360f
+                val flip = kotlin.math.abs(cos((t * (6f + seed * 6f)).toDouble())).toFloat().coerceAtLeast(0.15f)
+                val w = (10f + (i % 4) * 3f) * flip
+                val h = 16f + (i % 3) * 4f
+                rotate(degrees = spin, pivot = Offset(x, y)) {
+                    drawRect(
+                        color = palette.top.copy(alpha = alpha),
+                        topLeft = Offset(x - w / 2f, y - h / 2f),
+                        size = androidx.compose.ui.geometry.Size(w, h),
+                    )
+                }
             }
         }
 
@@ -164,13 +188,18 @@ fun WinOverlayDialog(
                     color = WaterColors.TextPrimary,
                 )
 
+                if (stars != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    StarRow(stars = stars)
+                }
+
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = if (hasNextLevel) {
                         stringResource(R.string.win_subtitle)
                     } else {
-                        stringResource(R.string.win_all_cleared)
+                        allClearedMessage ?: stringResource(R.string.win_all_cleared)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = WaterColors.TextSecondary,
@@ -234,7 +263,7 @@ fun WinOverlayDialog(
                         ),
                     ) {
                         Text(
-                            text = stringResource(R.string.win_next_level),
+                            text = nextLabel ?: stringResource(R.string.win_next_level),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                         )
@@ -292,6 +321,33 @@ fun WinOverlayDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Hàng 3 ngôi sao; sao đạt được bật lên lần lượt bằng lò xo. */
+@Composable
+private fun StarRow(stars: Int) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.semantics { contentDescription = "$stars / 3" },
+    ) {
+        for (k in 1..3) {
+            val earned = k <= stars
+            val pop = remember { Animatable(0f) }
+            LaunchedEffect(stars) {
+                pop.snapTo(0f)
+                kotlinx.coroutines.delay(250L + k * 180L)
+                pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 300f))
+            }
+            Icon(
+                imageVector = if (earned) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                contentDescription = null,
+                tint = if (earned) WaterColors.AccentGold else WaterColors.TextMuted,
+                modifier = Modifier
+                    .size(38.dp)
+                    .scale(if (earned) pop.value else 1f),
+            )
         }
     }
 }

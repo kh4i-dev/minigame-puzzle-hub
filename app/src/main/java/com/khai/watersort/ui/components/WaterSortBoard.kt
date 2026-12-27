@@ -17,6 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -56,6 +61,19 @@ fun WaterSortBoard(
 ) {
     val density = LocalDensity.current
 
+    // Sóng sánh (slosh): mặt nước nghiêng qua lại với biên độ giảm dần, như nước thật sau khi bị rung.
+    val sloshScope = rememberCoroutineScope()
+    val slosh = remember { Animatable(1f) }
+    var sloshTubes by remember { mutableStateOf(emptySet<Int>()) }
+    var sloshAmplitude by remember { mutableStateOf(0f) }
+    LaunchedEffect(selectedTubeIndex) {
+        val picked = selectedTubeIndex ?: return@LaunchedEffect
+        sloshTubes = setOf(picked)
+        sloshAmplitude = 5f
+        slosh.snapTo(0f)
+        slosh.animateTo(1f, tween(durationMillis = 800, easing = LinearEasing))
+    }
+
     // Master timeline for the ~900ms pouring sequence
     val pourProgress = remember { Animatable(0f) }
     LaunchedEffect(activePour?.id) {
@@ -68,6 +86,14 @@ fun WaterSortBoard(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 900, easing = LinearEasing),
         )
+        // Nước trong ống đích và ống nguồn sóng sánh rồi lặng dần sau khi rót.
+        // Chạy trong scope riêng vì onPourFinished đổi activePour -> LaunchedEffect này sẽ bị hủy.
+        sloshScope.launch {
+            sloshTubes = setOf(current.fromIndex, current.toIndex)
+            sloshAmplitude = 11f
+            slosh.snapTo(0f)
+            slosh.animateTo(1f, tween(durationMillis = 1100, easing = LinearEasing))
+        }
         onPourFinished(current.id)
     }
 
@@ -92,7 +118,8 @@ fun WaterSortBoard(
         val selected = selectedTubeIndex == index && activePour == null
         animateFloatAsState(
             targetValue = if (selected) 1f else 0f,
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            // Lò xo hơi nảy: ống bật lên quá một chút rồi dừng, trông có trọng lượng hơn tween đều.
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
             label = "tube_lift_$index",
         ).value
     }
@@ -204,6 +231,13 @@ fun WaterSortBoard(
                     0f
                 }
 
+                val sloshDeg = if (index in sloshTubes && slosh.value < 1f && !isTarget) {
+                    val t = slosh.value
+                    sloshAmplitude * (1f - t) * (1f - t) * sin(t * PI * 6.0).toFloat()
+                } else {
+                    0f
+                }
+
                 translate(left = baseOffset.x + shakeX, top = baseOffset.y + liftY) {
                     drawGlassTube(
                         metrics = metrics,
@@ -214,6 +248,8 @@ fun WaterSortBoard(
                         animatedAmount = animatedAmount,
                         showShadow = true,
                         surfaceRipple = ripple,
+                        tiltDegrees = sloshDeg,
+                        tiltPivot = if (sloshDeg != 0f) Offset(tubeWidth / 2f, tubeHeight / 2f) else null,
                     )
                 }
             }
@@ -299,6 +335,22 @@ fun WaterSortBoard(
                         strokeWidth = thickness,
                         cap = StrokeCap.Round,
                     )
+                    // Giọt bắn tóe ở chỗ dòng nước chạm mặt nước ống đích (quỹ đạo parabol)
+                    if (streamIn >= 1f) {
+                        val spread = metrics.innerWidth * 0.32f
+                        val hop = metrics.layerHeight * 0.55f
+                        for (k in 0 until 6) {
+                            val t = (((p - tiltInEnd) * 7f) + k / 6f) % 1f
+                            val side = if (k % 2 == 0) 1f else -1f
+                            val dx = side * spread * t * (0.5f + 0.1f * k)
+                            val dy = -4f * hop * t * (1f - t)
+                            drawCircle(
+                                color = streamColor.rim.copy(alpha = 0.85f * (1f - t)),
+                                radius = (thickness * 0.28f) * (1f - 0.5f * t),
+                                center = Offset(streamStartX + dx, streamEndY + dy),
+                            )
+                        }
+                    }
                     // Bright inner specular streak inside the falling stream
                     drawLine(
                         color = streamColor.rim.copy(alpha = 0.78f),

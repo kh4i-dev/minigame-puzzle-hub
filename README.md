@@ -30,6 +30,28 @@ Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng t�
 - **4 màn hình hoàn toàn tiếng Việt**: Trang chủ, Chọn màn, Chơi game, Lịch sử điểm.
 - **Kiến trúc chuẩn**: Single Activity, MVVM (`ViewModel` + `StateFlow`), Navigation Compose type-safe, tách biệt hoàn toàn logic game thuần Kotlin để dễ dàng kiểm thử đơn vị.
 
+## Bản v2: Góc Giải Đố (4 trò + Hành trình)
+
+Màn hình đầu tiên giờ là **Góc Giải Đố** để chọn trò:
+
+- **Xếp Nước** (water sort, trò chính của bài tập) có thêm:
+  - **Chơi lại từ đầu**: khóa lại màn 2-10 và xóa kỷ lục 10 màn (có hộp thoại xác nhận). Lịch sử điểm vẫn giữ.
+  - **Khó ngẫu nhiên**: mỗi ván là một màn mới 10 màu, 12 ống. Bộ giải BFS kiểm tra màn giải được và cần ít nhất 32 bước trước khi cho chơi; tạo màn chạy ở luồng nền, có giới hạn số lần thử nên không thể bị treo.
+  - Chấm 1-3 sao theo số bước so với lời giải ngắn nhất.
+- **Nối Ống**: xoay ô để nước chảy khắp lưới, không để đầu ống nào hở. Màn tạo từ cây khung ngẫu nhiên nên luôn có lời giải.
+- **Trượt Số**: trượt dãy ô về đúng thứ tự. Màn được xáo bằng nước đi hợp lệ nên luôn giải được (có test kiểm tra tính chẵn lẻ).
+- **Tắt Đèn**: chạm để đảo đèn hình chữ thập. Bộ giải đại số tuyến tính GF(2) tìm số lần bấm ít nhất để chấm sao.
+- Mỗi trò có Hoàn tác, Chơi lại, số bước chuẩn, kỷ lục và chấm sao.
+
+**Hành trình**: 10 chương × 5 màn, các trò xen kẽ nhau.
+
+- Mỗi trò có thang độ khó 1-10 tính từ thông số của trò đó (Xếp nước: số màu và số bước tối thiểu; Nối ống: kích thước lưới; Trượt số: kích thước bảng và số lần xáo; Tắt đèn: kích thước và số lần bấm).
+- Chương c có độ khó nền c. Bốn màn đầu là bốn trò khác nhau với độ lệch 0, +1, -1, +1 (đường cong răng cưa: sau màn khó có màn nhẹ hơn).
+- Màn 5 ghép hai trò liền nhau, dùng chung số bước cho phép (gấp đôi tổng số bước chuẩn).
+- Qua hết 5 màn và có ít nhất 9/15 sao mới mở chương sau.
+
+Hoạt ảnh: ống nhấc lên bằng lò xo, nước sóng sánh rồi lặng dần sau khi rót, giọt nước bắn ở chỗ dòng chảy chạm mặt nước, ô ống xoay có quán tính, nước lan dần từ nguồn, đèn lóe sáng khi bật, pháo giấy rơi theo trọng lực khi thắng.
+
 ## Cách build và chạy trong Android Studio
 
 1. Mở Android Studio bản ổn định mới (hỗ trợ AGP 9.1 và Kotlin 2.4).
@@ -83,6 +105,9 @@ app/src/main/java/
 app/src/test/java/com/khai/watersort/
 ├── logic/WaterSortLogicTest.kt      # Luật rót, thắng, hoàn tác, chơi lại, 10 màn giải được
 ├── logic/LevelDifficultyTest.kt     # Số bước tối thiểu tăng dần từ màn 1 tới màn 10
+├── logic/RandomLevelsTest.kt        # Màn khó ngẫu nhiên giải được, không bị treo
+├── games/MiniGamesLogicTest.kt      # Luật và màn chơi của Nối ống, Trượt số, Tắt đèn
+├── games/JourneyAndDifficultyTest.kt # Thang độ khó, chấm sao, bộ giải Tắt đèn, mở khóa Hành trình
 └── geometry/LiquidGeometryTest.kt   # Diện tích nước giữ nguyên khi nghiêng, góc rót hợp lý
 ```
 

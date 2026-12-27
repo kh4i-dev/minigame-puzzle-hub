@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.khai.watersort.R
 import com.khai.watersort.data.PlayerProgress
 import com.khai.watersort.data.ScoreEntry
+import com.khai.watersort.games.GameId
+import com.khai.watersort.ui.games.gameName
 import com.khai.watersort.logic.Levels
 import com.khai.watersort.ui.components.LabBackground
 import com.khai.watersort.ui.theme.WaterColors
@@ -311,7 +313,14 @@ private fun HistoryRowCard(
     entry: ScoreEntry,
     index: Int,
 ) {
-    val accent = WaterColors.liquid((entry.level - 1) % WaterColors.liquids.size).top
+    val game = GameId.fromKey(entry.game)
+    val accent = when (game) {
+        GameId.WATER_SORT -> WaterColors.liquid((entry.level - 1) % WaterColors.liquids.size).top
+        GameId.PIPES -> WaterColors.AccentCyan
+        GameId.SLIDE -> WaterColors.AccentGold
+        GameId.LIGHTS -> WaterColors.AccentMint
+        GameId.WATER_SORT_RANDOM -> WaterColors.AccentCoral
+    }
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = WaterColors.GlassSurface.copy(alpha = 0.85f),
@@ -336,7 +345,7 @@ private fun HistoryRowCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = entry.level.toString(),
+                        text = if (game == GameId.WATER_SORT_RANDOM) "?" else entry.level.toString(),
                         style = MaterialTheme.typography.titleMedium,
                         color = accent,
                         fontWeight = FontWeight.Bold,
@@ -345,7 +354,13 @@ private fun HistoryRowCard(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
-                        text = stringResource(R.string.history_entry_level, entry.level),
+                        text = if (game == GameId.WATER_SORT) {
+                            stringResource(R.string.history_entry_level, entry.level)
+                        } else if (game == GameId.WATER_SORT_RANDOM) {
+                            gameName(game)
+                        } else {
+                            stringResource(R.string.history_entry_game_level, gameName(game), entry.level)
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = WaterColors.TextPrimary,
                     )
