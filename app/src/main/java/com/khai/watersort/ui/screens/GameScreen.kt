@@ -41,7 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.ui.components.LabBackground
 import com.khai.watersort.ui.components.WaterSortBoard
 import com.khai.watersort.ui.components.WinOverlayDialog

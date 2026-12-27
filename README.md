@@ -15,11 +15,13 @@ Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng t�
 - **Hoạt ảnh mượt mà (~60 fps)**:
   - Nhấc ống mượt mà khoảng `30dp` khi chọn và hạ xuống khi bỏ chọn.
   - Rung ngang ngắn ở ống đích khi rót sai luật (không tính bước).
-  - Chuỗi hoạt ảnh rót nước (~`900ms`): di chuyển đến cạnh ống đích → xoay ~`70°` quanh miệng ống → dòng chảy rơi xuống → mức nước ống nguồn hạ xuống / ống đích dâng lên → quay về vị trí cũ.
+  - Chuỗi hoạt ảnh rót nước (~`900ms`): ống bay từ vị trí đang nhấc tới cạnh ống đích → nghiêng quanh miệng ống → dòng chảy rơi xuống → mức nước ống nguồn hạ xuống / ống đích dâng lên → quay về vị trí cũ.
+  - Khi nghiêng, **mặt nước luôn nằm ngang** theo trọng lực (không xoay cứng theo ống) và lượng nước được giữ nguyên. Góc nghiêng tự tính theo lượng nước: ống đầy nghiêng khoảng 50°, gần cạn nghiêng gần 90°, giống rót thật.
   - Tự động khóa thao tác chạm khi hoạt ảnh đang chạy.
-- **10 màn chơi thủ công tăng dần độ khó**:
+- **10 màn chơi tăng dần độ khó (có số liệu kiểm chứng)**:
   - Từ **Màn 1** (2 màu + 2 ống rỗng) đến **Màn 10** (9 màu + 2 ống rỗng).
-  - Mọi màn chơi đều đã được chứng minh **giải được** bằng bộ giải BFS/Heuristic tự động kèm JUnit test.
+  - Số bước tối thiểu để thắng tăng dần qua từng màn: 7, 10, 13, 15, 18, 19, 21, 25, 26, 31.
+  - Bộ giải **BFS** duyệt hết mọi trạng thái nên vừa chứng minh màn giải được, vừa tìm ra số bước tối thiểu; JUnit test kiểm tra lại cả hai điều này.
 - **Tiện ích đầy đủ**:
   - **Hoàn tác (Undo)** không giới hạn kèm khôi phục số bước đi.
   - **Chơi lại (Restart)** đưa màn hiện tại về trạng thái ban đầu.
@@ -30,13 +32,15 @@ Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng t�
 
 ## Cách build và chạy trong Android Studio
 
-1. Mở Android Studio (khuyến nghị phiên bản ổn định mới nhất hỗ trợ AGP 9.x / Kotlin 2.x).
-2. Chọn **File → Open** và trỏ đến thư mục gốc của dự án `Water Sort 3D`.
-3. Đợi Gradle tự động đồng bộ các thư viện từ `gradle/libs.versions.toml`.
-4. Chọn thiết bị ảo (AVD) hoặc điện thoại Android (`minSdk 24` trở lên).
-5. Nhấn **Run ▶** để build và chạy ứng dụng.
+1. Mở Android Studio bản ổn định mới (hỗ trợ AGP 9.1 và Kotlin 2.4).
+2. Chọn **File → Open** và trỏ đến thư mục gốc của dự án.
+3. Đợi Gradle đồng bộ thư viện (khai báo trong `gradle/libs.versions.toml`).
+4. Chọn máy ảo (AVD) hoặc điện thoại Android (`minSdk 24` trở lên).
+5. Nhấn **Run ▶**.
 
-Để chạy bộ kiểm thử đơn vị (bao gồm kiểm tra luật rót, điều kiện thắng, hoàn tác và chứng minh cả 10 màn đều giải được):
+Ghi chú về khóa ký (signing): AI Studio tự cấp file `debug.keystore` khi build trên web, nhưng file này không có trong repo. Bản cũ bắt buộc phải có file đó nên build trên máy cá nhân bị lỗi. Bản hiện tại chỉ dùng file khi nó tồn tại; nếu không có, Android Studio dùng khóa debug mặc định.
+
+Chạy kiểm thử đơn vị (luật rót, điều kiện thắng, hoàn tác, độ khó tăng dần, cả 10 màn giải được, hình học mặt nước khi nghiêng):
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -52,9 +56,8 @@ Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng t�
 
 ```text
 app/src/main/java/
-├── com/example/
-│   └── MainActivity.kt              # Entry point Single Activity (edge-to-edge)
 └── com/khai/watersort/
+    ├── MainActivity.kt              # Entry point Single Activity (edge-to-edge)
     ├── logic/                       # Logic thuần Kotlin (không import Android)
     │   ├── Tube.kt
     │   ├── GameState.kt
@@ -62,6 +65,8 @@ app/src/main/java/
     │   ├── LevelData.kt
     │   ├── Levels.kt
     │   └── WaterSortSolver.kt
+    ├── geometry/                    # Hình học thuần Kotlin: mặt nước nằm ngang khi ống nghiêng
+    │   └── LiquidGeometry.kt
     ├── data/                        # Lưu trữ ngoại tuyến Jetpack DataStore + JSON
     │   ├── ScoreEntry.kt
     │   ├── PlayerProgress.kt
@@ -75,8 +80,10 @@ app/src/main/java/
         ├── components/              # Compose Canvas 3D tubes, background, win dialog
         ├── screens/                 # Home, Levels, Game, History
         └── WaterSortNavHost.kt      # Navigation Compose type-safe
-app/src/test/java/com/khai/watersort/logic/
-└── WaterSortLogicTest.kt            # Unit tests + kiểm chứng 10 màn giải được
+app/src/test/java/com/khai/watersort/
+├── logic/WaterSortLogicTest.kt      # Luật rót, thắng, hoàn tác, chơi lại, 10 màn giải được
+├── logic/LevelDifficultyTest.kt     # Số bước tối thiểu tăng dần từ màn 1 tới màn 10
+└── geometry/LiquidGeometryTest.kt   # Diện tích nước giữ nguyên khi nghiêng, góc rót hợp lý
 ```
 
 ## Tác giả

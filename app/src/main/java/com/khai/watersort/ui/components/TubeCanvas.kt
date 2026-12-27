@@ -11,6 +11,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.khai.watersort.geometry.LiquidGeometry
+import com.khai.watersort.geometry.TubeCavity
+import com.khai.watersort.geometry.Vec
 import com.khai.watersort.logic.TUBE_CAPACITY
 import com.khai.watersort.ui.theme.WaterColors
 
@@ -37,6 +41,7 @@ data class TubeMetrics(
     val innerRadius: Float = innerWidth / 2f
     val innerBottomY: Float = height - wallThickness
     val innerStraightBottomY: Float = innerBottomY - innerRadius
+    val cavityTopY: Float = bodyTop + wallThickness * 0.4f
 
     // Reserve clean headroom inside the glass above the 4th layer
     val liquidTopY: Float = bodyTop + (height - bodyTop) * 0.17f
@@ -50,6 +55,33 @@ data class TubeMetrics(
         x = if (pourRight) bodyRight + lipOverhang * 0.45f else bodyLeft - lipOverhang * 0.45f,
         y = lipHeight * 0.45f,
     )
+
+    /** Góc trong của miệng ống ở phía rót: nước tràn ra từ điểm này. */
+    fun spillCorner(pourRight: Boolean): Offset = Offset(
+        x = if (pourRight) innerRight else innerLeft,
+        y = cavityTopY,
+    )
+
+    /** Lòng ống dạng đa giác, dùng để tính mặt nước nằm ngang khi ống nghiêng. */
+    val cavity: TubeCavity by lazy {
+        TubeCavity(
+            polygon = LiquidGeometry.capsule(innerLeft, cavityTopY, innerRight, innerBottomY),
+            liquidBottomY = innerBottomY,
+            layerHeight = layerHeight,
+        )
+    }
+
+    /** Góc cần nghiêng để [layers] lớp nước vừa chạm mép miệng ống (ít nước thì nghiêng nhiều hơn). */
+    fun pourAngle(layers: Float, pourRight: Boolean): Float {
+        val pivot = lipPivot(pourRight)
+        val corner = spillCorner(pourRight)
+        return cavity.pourAngle(
+            layers = layers.coerceAtLeast(0.05f),
+            pivot = Vec(pivot.x, pivot.y),
+            spillCorner = Vec(corner.x, corner.y),
+            clockwise = pourRight,
+        )
+    }
 }
 
 /**
@@ -72,8 +104,8 @@ fun TubeMetrics.outerBodyPath(): Path = Path().apply {
  * Builds the inner cavity path used to clip stacked liquid layers cleanly.
  */
 fun TubeMetrics.innerCavityPath(): Path = Path().apply {
-    moveTo(innerLeft, bodyTop + wallThickness * 0.4f)
-    lineTo(innerRight, bodyTop + wallThickness * 0.4f)
+    moveTo(innerLeft, cavityTopY)
+    lineTo(innerRight, cavityTopY)
     lineTo(innerRight, innerStraightBottomY)
     arcTo(
         rect = Rect(
@@ -96,7 +128,9 @@ fun TubeMetrics.innerCavityPath(): Path = Path().apply {
  * @param baseLayers intact layers rendered from bottom (0) to top.
  * @param animatedColor optional color of an extra draining/rising top block.
  * @param animatedAmount fractional layer count (0f..4f) of [animatedColor].
- * @param tiltProgress 0f..1f used to gently indicate liquid tilting sheen during pour.
+ * @param tiltDegrees góc ống đang bị xoay (chỉ dùng khi [tiltPivot] khác null). Khi có giá trị,
+ *   nước được vẽ với mặt nằm ngang theo trọng lực thay vì xoay cứng theo ống.
+ * @param tiltPivot tâm xoay (tọa độ cục bộ của ống) mà bên ngoài đã dùng để xoay ống.
  */
 fun DrawScope.drawGlassTube(
     metrics: TubeMetrics,
@@ -108,6 +142,8 @@ fun DrawScope.drawGlassTube(
     showShadow: Boolean = true,
     selectionGlowAlpha: Float = if (isSelected) 1f else 0f,
     surfaceRipple: Float = 0f,
+    tiltDegrees: Float = 0f,
+    tiltPivot: Offset? = null,
 ) {
     val w = metrics.width
     val h = metrics.height
@@ -170,6 +206,12 @@ fun DrawScope.drawGlassTube(
     clipPath(innerPath) {
         val totalAnimated = if (animatedColor != null && animatedAmount > 0.005f) animatedAmount else 0f
         val totalHeightUnits = baseLayers.size + totalAnimated
+
+        if (tiltPivot != null) {
+            drawLevelLiquid(metrics, baseLayers, animatedColor, totalAnimated, tiltDegrees, tiltPivot)
+            drawInnerReflection(metrics)
+            return@clipPath
+        }
 
         // Draw each intact layer from bottom to top
         baseLayers.forEachIndexed { index, colorId ->
@@ -240,16 +282,7 @@ fun DrawScope.drawGlassTube(
         }
 
         // Subtle inner left reflection running over the liquid for realistic glass depth
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.16f),
-                    Color.White.copy(alpha = 0.08f),
-                )
-            ),
-            topLeft = Offset(metrics.innerLeft + metrics.innerWidth * 0.09f, metrics.bodyTop),
-            size = Size(metrics.innerWidth * 0.14f, metrics.innerBottomY - metrics.bodyTop),
-        )
+        drawInnerReflection(metrics)
     }
 
     // 5. Glass edge shadow on the right (fake 3D curvature)
@@ -347,6 +380,73 @@ fun DrawScope.drawGlassTube(
             end = Offset(starCenter.x, starCenter.y + arm),
             strokeWidth = 2.6f,
             cap = StrokeCap.Round,
+        )
+    }
+}
+
+/** Vệt phản sáng mờ bên trong thành ống trái, vẽ đè lên nước. */
+private fun DrawScope.drawInnerReflection(metrics: TubeMetrics) {
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.08f),
+            )
+        ),
+        topLeft = Offset(metrics.innerLeft + metrics.innerWidth * 0.09f, metrics.bodyTop),
+        size = Size(metrics.innerWidth * 0.14f, metrics.innerBottomY - metrics.bodyTop),
+    )
+}
+
+/**
+ * Vẽ nước trong ống đang nghiêng: mặt nước và các mặt phân cách màu luôn nằm ngang,
+ * lượng nước giữ nguyên (tính bằng [TubeCavity.surfaceLevels]).
+ * Hàm này được gọi bên trong clipPath(lòng ống) của hệ tọa độ đã xoay, nên ta xoay ngược
+ * lại [tiltDegrees] quanh [pivot] để vẽ các dải màu nằm ngang theo màn hình.
+ */
+private fun DrawScope.drawLevelLiquid(
+    metrics: TubeMetrics,
+    baseLayers: List<Int>,
+    animatedColor: Int?,
+    animatedAmount: Float,
+    tiltDegrees: Float,
+    pivot: Offset,
+) {
+    val colors = ArrayList<Int>(baseLayers.size + 1)
+    val units = ArrayList<Float>(baseLayers.size + 1)
+    baseLayers.forEach { colors.add(it); units.add(1f) }
+    if (animatedColor != null && animatedAmount > 0.005f) {
+        colors.add(animatedColor)
+        units.add(animatedAmount)
+    }
+    if (colors.isEmpty()) return
+
+    val levels = metrics.cavity.surfaceLevels(units, Vec(pivot.x, pivot.y), tiltDegrees)
+    // Dải màu rộng hơn hẳn ống để luôn phủ kín lòng ống ở mọi góc nghiêng (phần thừa bị clip cắt bỏ).
+    val span = metrics.height * 2f
+    rotate(degrees = -tiltDegrees, pivot = pivot) {
+        colors.forEachIndexed { i, colorId ->
+            val palette = WaterColors.liquid(colorId)
+            val bottomY = levels[i] + if (i == 0) 0f else 0.8f // chồng 0.8px để không hở vệt
+            val topY = levels[i + 1]
+            if (bottomY - topY < 0.2f) return@forEachIndexed
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(palette.top, palette.mid, palette.bottom),
+                    startY = topY,
+                    endY = bottomY,
+                ),
+                topLeft = Offset(-span, topY),
+                size = Size(metrics.width + span * 2f, bottomY - topY),
+            )
+        }
+        // Mặt nước trên cùng sáng hơn một chút
+        val surfaceY = levels.last()
+        drawLine(
+            color = WaterColors.liquid(colors.last()).rim.copy(alpha = 0.85f),
+            start = Offset(-span, surfaceY + 1f),
+            end = Offset(metrics.width + span, surfaceY + 1f),
+            strokeWidth = 2.2f,
         )
     }
 }

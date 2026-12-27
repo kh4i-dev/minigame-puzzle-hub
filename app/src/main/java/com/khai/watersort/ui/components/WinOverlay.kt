@@ -6,6 +6,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,7 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.logic.Levels
 import com.khai.watersort.ui.theme.WaterColors
 import kotlin.math.cos
@@ -77,7 +79,13 @@ fun WinOverlayDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF030A14).copy(alpha = 0.72f)),
+            .background(Color(0xFF030A14).copy(alpha = 0.72f))
+            // Chặn chạm xuyên qua lớp phủ: trước đây bấm vào vùng tối vẫn trúng nút Chơi lại phía sau.
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // Subtle Canvas particle celebration drawn behind the card

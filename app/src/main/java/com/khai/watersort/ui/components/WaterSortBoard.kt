@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.logic.Tube
 import com.khai.watersort.ui.theme.WaterColors
 import com.khai.watersort.viewmodel.ActivePourAnimation
@@ -229,14 +229,9 @@ fun WaterSortBoard(
                 val dstTube = tubes[activePour.toIndex]
 
                 val dstCenterX = dstSlot.x + tubeWidth / 2f
-                // Smartly pick which side to pour from so tube stays inside the screen
-                val pourFromLeft = if (dstCenterX < boardW * 0.25f) {
-                    false
-                } else if (dstCenterX > boardW * 0.75f) {
-                    true
-                } else {
-                    srcSlot.x <= dstSlot.x
-                }
+                // Thân ống nguồn ngả về phía còn nhiều chỗ trống trên màn hình:
+                // ống đích ở nửa phải -> ống nguồn đứng bên trái, nghiêng sang phải (chiều kim đồng hồ).
+                val pourFromLeft = dstCenterX >= boardW / 2f
 
                 val lipPivot = metrics.lipPivot(pourRight = pourFromLeft)
                 val targetLipY = dstSlot.y - with(density) { 18.dp.toPx() }
@@ -246,24 +241,40 @@ fun WaterSortBoard(
                     y = targetLipY - lipPivot.y,
                 )
 
-                val travelFraction = when {
-                    p < travelInEnd -> FastOutSlowInEasing.transform((p / travelInEnd).coerceIn(0f, 1f))
-                    p < tiltOutEnd -> 1f
-                    else -> 1f - FastOutSlowInEasing.transform(((p - tiltOutEnd) / (1f - tiltOutEnd)).coerceIn(0f, 1f))
+                // Ống nguồn đang được nhấc lên lúc người chơi chọn, nên bắt đầu bay từ vị trí đã nhấc
+                // (tránh bị "giật" xuống 30dp), rồi trở về đúng chỗ cũ khi rót xong.
+                val liftedSrc = Offset(srcSlot.x, srcSlot.y - liftTargetPx)
+                val (curX, curY) = when {
+                    p < travelInEnd -> {
+                        val f = FastOutSlowInEasing.transform((p / travelInEnd).coerceIn(0f, 1f))
+                        liftedSrc.x + (hoverTopLeft.x - liftedSrc.x) * f to
+                            liftedSrc.y + (hoverTopLeft.y - liftedSrc.y) * f
+                    }
+                    p < tiltOutEnd -> hoverTopLeft.x to hoverTopLeft.y
+                    else -> {
+                        val f = FastOutSlowInEasing.transform(((p - tiltOutEnd) / (1f - tiltOutEnd)).coerceIn(0f, 1f))
+                        hoverTopLeft.x + (srcSlot.x - hoverTopLeft.x) * f to
+                            hoverTopLeft.y + (srcSlot.y - hoverTopLeft.y) * f
+                    }
                 }
 
-                val tiltFraction = when {
+                // Góc nghiêng thay đổi theo lượng nước: đầy thì nghiêng ít (~50°), gần cạn thì gần 90°,
+                // giống rót thật. Trong lúc rót, góc tăng dần khi nước trong ống nguồn vơi đi.
+                val remainingBaseCount = (srcTube.size - activePour.amount).coerceAtLeast(0)
+                val remainingAnimated = activePour.amount * (1f - pourTransfer)
+                val startAngle = metrics.pourAngle(srcTube.size.toFloat(), pourRight = pourFromLeft)
+                val endAngle = metrics.pourAngle(remainingBaseCount.toFloat(), pourRight = pourFromLeft)
+                val angleDeg = when {
                     p < travelInEnd -> 0f
-                    p < tiltInEnd -> FastOutSlowInEasing.transform(((p - travelInEnd) / (tiltInEnd - travelInEnd)).coerceIn(0f, 1f))
-                    p < pourEnd -> 1f
-                    p < tiltOutEnd -> 1f - FastOutSlowInEasing.transform(((p - pourEnd) / (tiltOutEnd - pourEnd)).coerceIn(0f, 1f))
+                    p < tiltInEnd -> startAngle * FastOutSlowInEasing.transform(
+                        ((p - travelInEnd) / (tiltInEnd - travelInEnd)).coerceIn(0f, 1f)
+                    )
+                    p < pourEnd -> metrics.pourAngle(remainingBaseCount + remainingAnimated, pourRight = pourFromLeft)
+                    p < tiltOutEnd -> endAngle * (1f - FastOutSlowInEasing.transform(
+                        ((p - pourEnd) / (tiltOutEnd - pourEnd)).coerceIn(0f, 1f)
+                    ))
                     else -> 0f
                 }
-
-                val curX = srcSlot.x + (hoverTopLeft.x - srcSlot.x) * travelFraction
-                val curY = srcSlot.y + (hoverTopLeft.y - srcSlot.y) * travelFraction
-                val maxTiltDeg = 70f
-                val angleDeg = (if (pourFromLeft) maxTiltDeg else -maxTiltDeg) * tiltFraction
 
                 // Draw falling liquid stream right underneath the lip during active pour phase
                 if (p in tiltInEnd..pourEnd) {
@@ -299,9 +310,7 @@ fun WaterSortBoard(
                 }
 
                 // Remaining layers in the source tube after draining the moving block
-                val remainingBaseCount = (srcTube.size - activePour.amount).coerceAtLeast(0)
                 val remainingBase = srcTube.layers.take(remainingBaseCount)
-                val remainingAnimated = activePour.amount * (1f - pourTransfer)
 
                 translate(left = curX, top = curY) {
                     rotate(degrees = angleDeg, pivot = lipPivot) {
@@ -313,6 +322,8 @@ fun WaterSortBoard(
                             animatedColor = activePour.color,
                             animatedAmount = remainingAnimated,
                             showShadow = false,
+                            tiltDegrees = angleDeg,
+                            tiltPivot = lipPivot,
                         )
                     }
                 }
