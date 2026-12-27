@@ -82,5 +82,5 @@ app/src/test/java/com/khai/watersort/logic/
 ## Tác giả
 
 - **Họ tên:** Trần Văn Khải
-- **Mã sinh viên:** [điền]
-- **Lớp:** [điền]
+- **Mã sinh viên:** K235480106035
+- **Lớp:** K59.KTP
