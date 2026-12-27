@@ -91,6 +91,7 @@ fun WaterSortApp() {
                 onGameClick = { game ->
                     when (game) {
                         GameId.WATER_SORT -> navController.navigate(HomeRoute)
+                        GameId.WATER_SORT_RANDOM -> navController.navigate(RandomRoute)
                         GameId.PIPES -> navController.navigate(PipesRoute(progress.unlockedLevel(game)))
                         GameId.SLIDE -> navController.navigate(SlideRoute(progress.unlockedLevel(game)))
                         GameId.LIGHTS -> navController.navigate(LightsRoute(progress.unlockedLevel(game)))

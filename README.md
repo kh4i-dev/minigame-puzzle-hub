@@ -68,11 +68,11 @@ Chạy kiểm thử đơn vị (luật rót, điều kiện thắng, hoàn tác,
 ./gradlew :app:testDebugUnitTest
 ```
 
-## Ảnh chụp màn hình (Screenshot placeholders)
+## Ảnh chụp màn hình
 
 | Trang chủ | Chọn màn chơi | Đang chơi game | Lịch sử điểm |
 | :---: | :---: | :---: | :---: |
-| `![Home](docs/screenshot_home.png)` | `![Levels](docs/screenshot_levels.png)` | `![Game](docs/screenshot_game.png)` | `![History](docs/screenshot_history.png)` |
+| ![Home](images/screenshot_home.png) | ![Levels](images/screenshot_levels.png) | ![Game](images/screenshot_game.png) | ![History](images/screenshot_history.png) |
 
 ## Cấu trúc thư mục chính
 
@@ -116,3 +116,4 @@ app/src/test/java/com/khai/watersort/
 - **Họ tên:** Trần Văn Khải
 - **Mã sinh viên:** K235480106035
 - **Lớp:** K59.KTP
+
