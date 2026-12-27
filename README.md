@@ -1,12 +1,15 @@
-# Water Sort 3D
+# Góc Giải Đố (Water Sort 3D)
 
-**Water Sort 3D** là trò chơi giải đố xếp nước phân loại offline trên Android, được xây dựng hoàn toàn bằng **Kotlin**, **Jetpack Compose** và vẽ đồ họa 3D giả lập trực tiếp bằng **Compose Canvas** (không dùng hình ảnh trong game, không game engine, không quảng cáo, không quyền `INTERNET`).
+**Góc Giải Đố** là ứng dụng game giải đố offline trên Android, được xây dựng bằng **Kotlin**, **Jetpack Compose** và **Compose Canvas** (không dùng ảnh trong game, không game engine, không quảng cáo, không quyền `INTERNET`).
+
+Bản đầu là trò **Water Sort 3D** (xếp nước phân loại). Bản v2 nâng cấp thành hub **4 trò giải đố** có chế độ chơi riêng, chơi Hành trình và mức Khó ngẫu nhiên.
 
 ## Ý tưởng
 
-Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng từng ống nghiệm sao cho mỗi ống chỉ chứa **duy nhất một màu đầy đủ (4 lớp)** hoặc **để trống**. Trò chơi mang lại trải nghiệm thư giãn với hiệu ứng thủy tinh phản sáng 3D, hoạt ảnh nhấc ống, nghiêng rót nước theo đầu miệng ống và dòng chảy mượt mà ~60 fps.
+- **Water Sort 3D (gốc):** sắp xếp các lớp chất lỏng nhiều màu vào đúng từng ống nghiệm sao cho mỗi ống chỉ chứa **duy nhất một màu đầy đủ (4 lớp)** hoặc **để trống**. Hiệu ứng thủy tinh 3D giả lập, nhấc ống, nghiêng rót nước theo miệng ống, mặt nước luôn nằm ngang theo trọng lực.
+- **Góc Giải Đố (v2):** gom thêm 3 trò puzzle (Nối Ống, Trượt Số, Tắt Đèn) và chế độ **Hành trình** 10 chương xen kẽ các trò, để người chơi không bị lặp một kiểu mãi.
 
-## Tính năng chính
+## Tính năng chính (Water Sort 3D)
 
 - **Đồ họa thủy tinh 3D giả lập (Compose Canvas)**:
   - Ống nghiệm trong suốt đáy tròn bán cầu, miệng loe 3D, dải phản sáng trắng bên trái, bóng mờ bên phải và vệt mặt nước (meniscus) nổi khối.
@@ -16,23 +19,17 @@ Người chơi sắp xếp các lớp chất lỏng nhiều màu vào đúng t�
   - Nhấc ống mượt mà khoảng `30dp` khi chọn và hạ xuống khi bỏ chọn.
   - Rung ngang ngắn ở ống đích khi rót sai luật (không tính bước).
   - Chuỗi hoạt ảnh rót nước (~`900ms`): ống bay từ vị trí đang nhấc tới cạnh ống đích → nghiêng quanh miệng ống → dòng chảy rơi xuống → mức nước ống nguồn hạ xuống / ống đích dâng lên → quay về vị trí cũ.
-  - Khi nghiêng, **mặt nước luôn nằm ngang** theo trọng lực (không xoay cứng theo ống) và lượng nước được giữ nguyên. Góc nghiêng tự tính theo lượng nước: ống đầy nghiêng khoảng 50°, gần cạn nghiêng gần 90°, giống rót thật.
+  - Khi nghiêng, **mặt nước luôn nằm ngang** theo trọng lực (không xoay cứng theo ống) và lượng nước được giữ nguyên.
   - Tự động khóa thao tác chạm khi hoạt ảnh đang chạy.
 - **10 màn chơi tăng dần độ khó (có số liệu kiểm chứng)**:
   - Từ **Màn 1** (2 màu + 2 ống rỗng) đến **Màn 10** (9 màu + 2 ống rỗng).
-  - Số bước tối thiểu để thắng tăng dần qua từng màn: 7, 10, 13, 15, 18, 19, 21, 25, 26, 31.
-  - Bộ giải **BFS** duyệt hết mọi trạng thái nên vừa chứng minh màn giải được, vừa tìm ra số bước tối thiểu; JUnit test kiểm tra lại cả hai điều này.
-- **Tiện ích đầy đủ**:
-  - **Hoàn tác (Undo)** không giới hạn kèm khôi phục số bước đi.
-  - **Chơi lại (Restart)** đưa màn hiện tại về trạng thái ban đầu.
-  - **Thêm ống (Add Tube)** thêm 1 ống rỗng hỗ trợ (dùng 1 lần mỗi màn).
-  - **Lưu tiến trình ngoại tuyến** với Jetpack DataStore (Preferences) và `kotlinx.serialization` JSON: màn cao nhất đã mở khóa, kỷ lục bước đi từng màn, và lịch sử hoàn thành (mới nhất trước, có hộp thoại xác nhận khi xóa).
-- **4 màn hình hoàn toàn tiếng Việt**: Trang chủ, Chọn màn, Chơi game, Lịch sử điểm.
-- **Kiến trúc chuẩn**: Single Activity, MVVM (`ViewModel` + `StateFlow`), Navigation Compose type-safe, tách biệt hoàn toàn logic game thuần Kotlin để dễ dàng kiểm thử đơn vị.
+  - Số bước tối thiểu để thắng tăng dần: 7, 10, 13, 15, 18, 19, 21, 25, 26, 31.
+  - Bộ giải **BFS** chứng minh màn giải được và tìm số bước tối thiểu; JUnit test kiểm tra cả hai.
+- **Tiện ích**: **Hoàn tác (Undo)** không giới hạn, **Chơi lại (Restart)**, **Thêm ống** hỗ trợ (1 lần/màn), lưu tiến trình ngoại tuyến bằng Jetpack DataStore + `kotlinx.serialization` (màn cao nhất, kỷ lục bước, lịch sử điểm).
 
 ## Bản v2: Góc Giải Đố (4 trò + Hành trình)
 
-Màn hình đầu tiên giờ là **Góc Giải Đố** để chọn trò:
+Màn hình đầu tiên là **Góc Giải Đố** để chọn trò:
 
 - **Xếp Nước** (water sort, trò chính của bài tập) có thêm:
   - **Chơi lại từ đầu**: khóa lại màn 2-10 và xóa kỷ lục 10 màn (có hộp thoại xác nhận). Lịch sử điểm vẫn giữ.
@@ -50,7 +47,7 @@ Màn hình đầu tiên giờ là **Góc Giải Đố** để chọn trò:
 - Màn 5 ghép hai trò liền nhau, dùng chung số bước cho phép (gấp đôi tổng số bước chuẩn).
 - Qua hết 5 màn và có ít nhất 9/15 sao mới mở chương sau.
 
-Hoạt ảnh: ống nhấc lên bằng lò xo, nước sóng sánh rồi lặng dần sau khi rót, giọt nước bắn ở chỗ dòng chảy chạm mặt nước, ô ống xoay có quán tính, nước lan dần từ nguồn, đèn lóe sáng khi bật, pháo giấy rơi theo trọng lực khi thắng.
+Hoạt ảnh: ống nhấc lên bằng lò xo, nước sánh sềnh rồi lặng dần sau khi rót, giọt nước bắn ở chỗ dòng chảy chạm mặt nước, ô ống xoay có quán tính, nước lan dần từ nguồn, đèn lóe sáng khi bật, pháo giấy rơi theo trọng lực khi thắng.
 
 ## Cách build và chạy trong Android Studio
 
@@ -62,7 +59,7 @@ Hoạt ảnh: ống nhấc lên bằng lò xo, nước sóng sánh rồi lặng 
 
 Ghi chú về khóa ký (signing): AI Studio tự cấp file `debug.keystore` khi build trên web, nhưng file này không có trong repo. Bản cũ bắt buộc phải có file đó nên build trên máy cá nhân bị lỗi. Bản hiện tại chỉ dùng file khi nó tồn tại; nếu không có, Android Studio dùng khóa debug mặc định.
 
-Chạy kiểm thử đơn vị (luật rót, điều kiện thắng, hoàn tác, độ khó tăng dần, cả 10 màn giải được, hình học mặt nước khi nghiêng):
+Chạy kiểm thử đơn vị:
 
 ```bash
 ./gradlew :app:testDebugUnitTest
@@ -80,7 +77,7 @@ Chạy kiểm thử đơn vị (luật rót, điều kiện thắng, hoàn tác,
 app/src/main/java/
 └── com/khai/watersort/
     ├── MainActivity.kt              # Entry point Single Activity (edge-to-edge)
-    ├── logic/                       # Logic thuần Kotlin (không import Android)
+    ├── logic/                       # Logic Water Sort thuần Kotlin (không import Android)
     │   ├── Tube.kt
     │   ├── GameState.kt
     │   ├── GameEngine.kt
@@ -89,25 +86,32 @@ app/src/main/java/
     │   └── WaterSortSolver.kt
     ├── geometry/                    # Hình học thuần Kotlin: mặt nước nằm ngang khi ống nghiêng
     │   └── LiquidGeometry.kt
+    ├── games/                       # Định danh game, sao, 3 trò mới + Hành trình
+    │   ├── GameId.kt / Stars.kt
+    │   ├── pipes/                   # Nối Ống (PipeModels/PipeGenerator/PipeLevels)
+    │   ├── slide/                   # Trượt Số (SlideModels/SlideGenerator/SlideLevels)
+    │   ├── lights/                  # Tắt Đèn (LightsModels/LightsGenerator/LightsLevels)
+    │   └── journey/                 # Hành trình (JourneyModels/JourneyLevels)
     ├── data/                        # Lưu trữ ngoại tuyến Jetpack DataStore + JSON
     │   ├── ScoreEntry.kt
     │   ├── PlayerProgress.kt
     │   └── ProgressRepository.kt
     ├── viewmodel/                   # MVVM ViewModel + StateFlow
-    │   ├── GameUiState.kt
-    │   ├── GameViewModel.kt
-    │   └── ProgressViewModel.kt
+    │   ├── GameUiState.kt / GameViewModel.kt / ProgressViewModel.kt
+    │   ├── PipeViewModel.kt / SlideViewModel.kt / LightsViewModel.kt
+    │   └── JourneyViewModel.kt
     └── ui/
-        ├── theme/                   # Bảng màu & Typography (Outfit + Be Vietnam Pro)
-        ├── components/              # Compose Canvas 3D tubes, background, win dialog
-        ├── screens/                 # Home, Levels, Game, History
+        ├── theme/                   # Bảng màu & Typography
+        ├── components/              # Canvas 3D tubes, background, dialog
+        ├── screens/                 # Hub, Journey, Home/Levels/Game (Water Sort), History
+        │   └── ... (PipeScreen/SlideScreen/LightsScreen)
         └── WaterSortNavHost.kt      # Navigation Compose type-safe
 app/src/test/java/com/khai/watersort/
 ├── logic/WaterSortLogicTest.kt      # Luật rót, thắng, hoàn tác, chơi lại, 10 màn giải được
 ├── logic/LevelDifficultyTest.kt     # Số bước tối thiểu tăng dần từ màn 1 tới màn 10
 ├── logic/RandomLevelsTest.kt        # Màn khó ngẫu nhiên giải được, không bị treo
-├── games/MiniGamesLogicTest.kt      # Luật và màn chơi của Nối ống, Trượt số, Tắt đèn
-├── games/JourneyAndDifficultyTest.kt # Thang độ khó, chấm sao, bộ giải Tắt đèn, mở khóa Hành trình
+├── games/MiniGamesLogicTest.kt      # Luật và màn chơi của Nối Ống, Trượt Số, Tắt Đèn
+├── games/JourneyAndDifficultyTest.kt # Thang độ khó, chấm sao, bộ giải Tắt Đèn, mở khóa Hành trình
 └── geometry/LiquidGeometryTest.kt   # Diện tích nước giữ nguyên khi nghiêng, góc rót hợp lý
 ```
 
@@ -116,4 +120,3 @@ app/src/test/java/com/khai/watersort/
 - **Họ tên:** Trần Văn Khải
 - **Mã sinh viên:** K235480106035
 - **Lớp:** K59.KTP
-
