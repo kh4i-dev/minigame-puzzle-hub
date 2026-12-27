@@ -1,0 +1,58 @@
+<resources>
+    <string name="app_name">Water Sort 3D</string>
+    <string name="app_subtitle">Xếp Nước Phân Loại</string>
+    <string name="home_play_start">Bắt đầu chơi</string>
+    <string name="home_play_continue">Chơi tiếp</string>
+    <string name="home_levels">Chọn màn</string>
+    <string name="home_history">Lịch sử điểm</string>
+    <string name="home_highest_level_badge">Màn cao nhất: %1$d / %2$d</string>
+    <string name="home_offline_tag">Hoàn toàn ngoại tuyến</string>
+
+    <string name="levels_title">Chọn màn chơi</string>
+    <string name="levels_progress_summary">Đã vượt qua: %1$d / %2$d màn</string>
+    <string name="levels_item_title">Màn %1$d</string>
+    <string name="levels_item_best">Kỷ lục: %1$d bước</string>
+    <string name="levels_item_unlocked">Sẵn sàng</string>
+    <string name="levels_item_locked">Đã khóa</string>
+    <string name="levels_item_colors">%1$d màu</string>
+
+    <string name="game_level_title">Màn %1$d</string>
+    <string name="game_moves_count">%1$d bước</string>
+    <string name="game_undo">Hoàn tác</string>
+    <string name="game_restart">Chơi lại</string>
+    <string name="game_add_tube">Thêm ống</string>
+    <string name="game_add_tube_used">Đã thêm</string>
+    <string name="game_hint_select">Chạm ống để chọn và rót nước</string>
+    <string name="game_hint_pour">Chạm ống đích để rót khối màu trên cùng</string>
+
+    <string name="win_title">Hoàn thành!</string>
+    <string name="win_subtitle">Bạn đã xuất sắc phân loại toàn bộ các ống nước</string>
+    <string name="win_moves_label">Số bước đi</string>
+    <string name="win_new_record">Kỷ lục mới!</string>
+    <string name="win_best_label">Kỷ lục hiện tại: %1$d bước</string>
+    <string name="win_next_level">Màn tiếp theo</string>
+    <string name="win_replay">Chơi lại</string>
+    <string name="win_menu">Menu chính</string>
+    <string name="win_all_cleared">Chúc mừng! Bạn đã phá đảo toàn bộ 10 màn!</string>
+
+    <string name="history_title">Lịch sử điểm</string>
+    <string name="history_highest_label">Màn cao nhất đã đạt</string>
+    <string name="history_total_wins">Lượt thắng</string>
+    <string name="history_best_overall">Ít bước nhất</string>
+    <string name="history_clear_action">Xóa lịch sử</string>
+    <string name="history_clear_dialog_title">Xóa toàn bộ lịch sử?</string>
+    <string name="history_clear_dialog_message">Các bản ghi lượt chơi đã hoàn thành sẽ bị xóa vĩnh viễn. Tiến trình mở khóa màn và kỷ lục vẫn được giữ nguyên.</string>
+    <string name="history_empty_title">Chưa có lịch sử hoàn thành</string>
+    <string name="history_empty_subtitle">Hãy chinh phục màn chơi đầu tiên để ghi dấu thành tích của bạn tại đây!</string>
+    <string name="history_entry_level">Màn %1$d</string>
+    <string name="history_entry_moves">%1$d bước</string>
+
+    <string name="dialog_cancel">Hủy</string>
+    <string name="dialog_delete">Xóa</string>
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_locked_level">Màn chơi bị khóa</string>
+    <string name="cd_completed_level">Đã hoàn thành</string>
+    <string name="cd_clear_history">Xóa lịch sử điểm</string>
+    <string name="cd_tube">Ống nghiệm %1$d</string>
+    <string name="cd_selected_tube">Ống nghiệm %1$d đang chọn</string>
+</resources>

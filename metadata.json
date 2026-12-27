@@ -1,0 +1,6 @@
+{
+  "name": "Water Sort 3D",
+  "description": "Trò chơi giải đố xếp nước phân loại 3D offline vẽ bằng Jetpack Compose Canvas",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
