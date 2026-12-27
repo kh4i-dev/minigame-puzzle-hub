@@ -24,6 +24,9 @@ import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
+import com.khai.watersort.logic.Levels
+import com.khai.watersort.games.Stars
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,7 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.ui.components.LabBackground
 import com.khai.watersort.ui.components.WaterSortBoard
 import com.khai.watersort.ui.components.WinOverlayDialog
@@ -64,6 +67,9 @@ fun GameScreen(
     onAddTubeClick: () -> Unit,
     onNextLevelClick: () -> Unit,
     onMenuClick: () -> Unit,
+    titleOverride: String? = null,
+    hasNextLevelOverride: Boolean? = null,
+    nextLabelOverride: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -124,7 +130,11 @@ fun GameScreen(
                         ),
                     ) {
                         Text(
-                            text = stringResource(R.string.game_level_title, uiState.level),
+                            text = when {
+                                titleOverride != null -> titleOverride
+                                uiState.isRandom -> stringResource(R.string.random_title)
+                                else -> stringResource(R.string.game_level_title, uiState.level)
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             color = WaterColors.TextPrimary,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -153,15 +163,31 @@ fun GameScreen(
                     text = stringResource(
                         if (uiState.selectedTubeIndex == null) R.string.game_hint_select
                         else R.string.game_hint_pour
-                    ),
+                    ) + (uiState.minimumMoves?.let { "  ·  " + stringResource(R.string.random_min_moves, it) } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = WaterColors.TextSecondary.copy(alpha = 0.82f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp),
                 )
 
-                // Canvas Board
-                WaterSortBoard(
+                // Canvas Board (khi đang tạo màn ngẫu nhiên thì hiện vòng chờ)
+                if (uiState.isGenerating) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator(color = WaterColors.AccentCoral)
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = stringResource(R.string.random_generating),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = WaterColors.TextSecondary,
+                        )
+                    }
+                } else WaterSortBoard(
                     tubes = uiState.tubes,
                     selectedTubeIndex = uiState.selectedTubeIndex,
                     activePour = uiState.activePour,
@@ -236,6 +262,9 @@ fun GameScreen(
                     onNextLevel = onNextLevelClick,
                     onReplay = onRestartClick,
                     onMenu = onMenuClick,
+                    hasNextLevel = hasNextLevelOverride ?: (uiState.isRandom || uiState.level < Levels.count),
+                    nextLabel = nextLabelOverride ?: if (uiState.isRandom) stringResource(R.string.random_next) else null,
+                    stars = uiState.minimumMoves?.let { Stars.of(uiState.moves, it) },
                 )
             }
         }

@@ -1,4 +1,4 @@
-package com.example
+package com.khai.watersort
 
 import android.graphics.Color
 import android.os.Bundle

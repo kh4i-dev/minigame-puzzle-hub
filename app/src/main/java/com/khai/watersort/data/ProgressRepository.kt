@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.khai.watersort.games.GameId
 import com.khai.watersort.logic.Levels
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -36,6 +37,11 @@ class ProgressRepository(private val context: Context) {
         val HIGHEST_UNLOCKED_LEVEL = intPreferencesKey("highest_unlocked_level")
         val BEST_MOVES_JSON = stringPreferencesKey("best_moves_json")
         val SCORE_HISTORY_JSON = stringPreferencesKey("score_history_json")
+
+        val JOURNEY_STARS_JSON = stringPreferencesKey("journey_stars_json")
+
+        fun miniUnlocked(game: GameId) = intPreferencesKey("unlocked_${game.key}")
+        fun miniBest(game: GameId) = stringPreferencesKey("best_moves_${game.key}_json")
     }
 
     val progressFlow: Flow<PlayerProgress> = context.waterSortDataStore.data
@@ -55,6 +61,13 @@ class ProgressRepository(private val context: Context) {
                 highestUnlockedLevel = highest,
                 bestMoves = bestMoves,
                 history = history,
+                miniUnlocked = GameId.miniGames.associate { game ->
+                    game.key to (prefs[Keys.miniUnlocked(game)] ?: 1).coerceIn(1, game.levelCount)
+                },
+                miniBest = GameId.miniGames.associate { game ->
+                    game.key to decodeBestMoves(prefs[Keys.miniBest(game)])
+                },
+                journeyStars = decodeBestMoves(prefs[Keys.JOURNEY_STARS_JSON]),
             )
         }
 
@@ -96,6 +109,56 @@ class ProgressRepository(private val context: Context) {
             prefs[Keys.SCORE_HISTORY_JSON] = json.encodeToString(trimmed)
         }
         return isNewRecord
+    }
+
+    /**
+     * Ghi nhận một lần thắng mini game: mở màn tiếp theo, cập nhật kỷ lục, thêm vào lịch sử.
+     * Trả về true nếu là kỷ lục mới của màn đó.
+     */
+    suspend fun recordMiniGameWin(game: GameId, level: Int, moves: Int): Boolean {
+        if (game == GameId.WATER_SORT) return recordWin(level, moves)
+        var isNewRecord = false
+        val formattedTime = currentDateTimeString()
+        context.waterSortDataStore.edit { prefs ->
+            val currentUnlocked = (prefs[Keys.miniUnlocked(game)] ?: 1).coerceIn(1, game.levelCount)
+            val nextUnlocked = (level + 1).coerceAtMost(game.levelCount)
+            if (nextUnlocked > currentUnlocked) prefs[Keys.miniUnlocked(game)] = nextUnlocked
+
+            val best = decodeBestMoves(prefs[Keys.miniBest(game)]).toMutableMap()
+            val previous = best[level]
+            if (previous == null || moves < previous) {
+                best[level] = moves
+                isNewRecord = true
+                prefs[Keys.miniBest(game)] = json.encodeToString(best)
+            }
+
+            val history = decodeHistory(prefs[Keys.SCORE_HISTORY_JSON]).toMutableList()
+            history.add(0, ScoreEntry(level = level, moves = moves, dateTime = formattedTime, game = game.key))
+            prefs[Keys.SCORE_HISTORY_JSON] = json.encodeToString(history.take(200))
+        }
+        return isNewRecord
+    }
+
+    /** Lưu số sao của một màn Hành trình (chỉ ghi đè khi nhiều sao hơn lần trước). */
+    suspend fun recordJourneyResult(index: Int, stars: Int) {
+        context.waterSortDataStore.edit { prefs ->
+            val map = decodeBestMoves(prefs[Keys.JOURNEY_STARS_JSON]).toMutableMap()
+            if (stars > (map[index] ?: 0)) {
+                map[index] = stars
+                prefs[Keys.JOURNEY_STARS_JSON] = json.encodeToString(map)
+            }
+        }
+    }
+
+    /**
+     * "Chơi lại từ đầu" cho Xếp nước: khóa lại màn 2-10 và xóa kỷ lục của 10 màn.
+     * Lịch sử điểm và tiến trình các game khác được giữ nguyên.
+     */
+    suspend fun resetWaterSortProgress() {
+        context.waterSortDataStore.edit { prefs ->
+            prefs.remove(Keys.HIGHEST_UNLOCKED_LEVEL)
+            prefs.remove(Keys.BEST_MOVES_JSON)
+        }
     }
 
     /**

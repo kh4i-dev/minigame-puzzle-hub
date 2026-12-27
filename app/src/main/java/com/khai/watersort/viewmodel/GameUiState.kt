@@ -39,4 +39,10 @@ data class GameUiState(
     val isWon: Boolean = false,
     val isNewRecord: Boolean = false,
     val bestMovesForLevel: Int? = null,
+    /** true khi đang chơi chế độ Khó ngẫu nhiên. */
+    val isRandom: Boolean = false,
+    /** true trong lúc đang tạo và kiểm tra màn ngẫu nhiên (hiện vòng chờ). */
+    val isGenerating: Boolean = false,
+    /** Số bước tối thiểu của màn (bộ giải BFS tính), null nếu chưa biết. */
+    val minimumMoves: Int? = null,
 )

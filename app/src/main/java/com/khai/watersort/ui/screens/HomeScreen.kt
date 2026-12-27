@@ -35,7 +35,16 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.logic.Levels
 import com.khai.watersort.ui.components.LabBackground
 import com.khai.watersort.ui.components.TubeMetrics
@@ -69,7 +78,12 @@ fun HomeScreen(
     onPlayClick: () -> Unit,
     onLevelsClick: () -> Unit,
     onHistoryClick: () -> Unit,
+    onBackClick: (() -> Unit)? = null,
+    onRandomClick: () -> Unit = {},
+    onResetProgress: () -> Unit = {},
 ) {
+    var showResetDialog by remember { mutableStateOf(false) }
+
     val infiniteTransition = rememberInfiniteTransition(label = "home_tubes_float")
     val floatOffset by infiniteTransition.animateFloat(
         initialValue = -6f,
@@ -282,10 +296,77 @@ fun HomeScreen(
                         )
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        HomeSecondaryCardButton(
+                            text = stringResource(R.string.home_random_hard),
+                            icon = Icons.Rounded.Shuffle,
+                            accentColor = WaterColors.AccentCoral,
+                            onClick = onRandomClick,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_random_button"),
+                        )
+                        HomeSecondaryCardButton(
+                            text = stringResource(R.string.home_reset_progress),
+                            icon = Icons.Rounded.RestartAlt,
+                            accentColor = WaterColors.TextSecondary,
+                            onClick = { showResetDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("home_reset_button"),
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(6.dp))
                 }
             }
+
+            if (onBackClick != null) {
+                IconButton(
+                    onClick = onBackClick,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .testTag("home_back_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = WaterColors.TextPrimary,
+                    )
+                }
+            }
         }
+    }
+
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(stringResource(R.string.home_reset_dialog_title)) },
+            text = { Text(stringResource(R.string.home_reset_dialog_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showResetDialog = false
+                        onResetProgress()
+                    },
+                    modifier = Modifier.testTag("home_reset_confirm"),
+                ) {
+                    Text(stringResource(R.string.home_reset_confirm), color = WaterColors.AccentCoral)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            },
+            containerColor = WaterColors.GlassSurfaceStrong,
+            titleContentColor = WaterColors.TextPrimary,
+            textContentColor = WaterColors.TextSecondary,
+        )
     }
 }
 

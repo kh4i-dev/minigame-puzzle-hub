@@ -17,6 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -30,7 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.khai.watersort.R
 import com.khai.watersort.logic.Tube
 import com.khai.watersort.ui.theme.WaterColors
 import com.khai.watersort.viewmodel.ActivePourAnimation
@@ -56,6 +61,19 @@ fun WaterSortBoard(
 ) {
     val density = LocalDensity.current
 
+    // Sóng sánh (slosh): mặt nước nghiêng qua lại với biên độ giảm dần, như nước thật sau khi bị rung.
+    val sloshScope = rememberCoroutineScope()
+    val slosh = remember { Animatable(1f) }
+    var sloshTubes by remember { mutableStateOf(emptySet<Int>()) }
+    var sloshAmplitude by remember { mutableStateOf(0f) }
+    LaunchedEffect(selectedTubeIndex) {
+        val picked = selectedTubeIndex ?: return@LaunchedEffect
+        sloshTubes = setOf(picked)
+        sloshAmplitude = 5f
+        slosh.snapTo(0f)
+        slosh.animateTo(1f, tween(durationMillis = 800, easing = LinearEasing))
+    }
+
     // Master timeline for the ~900ms pouring sequence
     val pourProgress = remember { Animatable(0f) }
     LaunchedEffect(activePour?.id) {
@@ -68,6 +86,14 @@ fun WaterSortBoard(
             targetValue = 1f,
             animationSpec = tween(durationMillis = 900, easing = LinearEasing),
         )
+        // Nước trong ống đích và ống nguồn sóng sánh rồi lặng dần sau khi rót.
+        // Chạy trong scope riêng vì onPourFinished đổi activePour -> LaunchedEffect này sẽ bị hủy.
+        sloshScope.launch {
+            sloshTubes = setOf(current.fromIndex, current.toIndex)
+            sloshAmplitude = 11f
+            slosh.snapTo(0f)
+            slosh.animateTo(1f, tween(durationMillis = 1100, easing = LinearEasing))
+        }
         onPourFinished(current.id)
     }
 
@@ -92,7 +118,8 @@ fun WaterSortBoard(
         val selected = selectedTubeIndex == index && activePour == null
         animateFloatAsState(
             targetValue = if (selected) 1f else 0f,
-            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            // Lò xo hơi nảy: ống bật lên quá một chút rồi dừng, trông có trọng lượng hơn tween đều.
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
             label = "tube_lift_$index",
         ).value
     }
@@ -204,6 +231,13 @@ fun WaterSortBoard(
                     0f
                 }
 
+                val sloshDeg = if (index in sloshTubes && slosh.value < 1f && !isTarget) {
+                    val t = slosh.value
+                    sloshAmplitude * (1f - t) * (1f - t) * sin(t * PI * 6.0).toFloat()
+                } else {
+                    0f
+                }
+
                 translate(left = baseOffset.x + shakeX, top = baseOffset.y + liftY) {
                     drawGlassTube(
                         metrics = metrics,
@@ -214,6 +248,8 @@ fun WaterSortBoard(
                         animatedAmount = animatedAmount,
                         showShadow = true,
                         surfaceRipple = ripple,
+                        tiltDegrees = sloshDeg,
+                        tiltPivot = if (sloshDeg != 0f) Offset(tubeWidth / 2f, tubeHeight / 2f) else null,
                     )
                 }
             }
@@ -229,14 +265,9 @@ fun WaterSortBoard(
                 val dstTube = tubes[activePour.toIndex]
 
                 val dstCenterX = dstSlot.x + tubeWidth / 2f
-                // Smartly pick which side to pour from so tube stays inside the screen
-                val pourFromLeft = if (dstCenterX < boardW * 0.25f) {
-                    false
-                } else if (dstCenterX > boardW * 0.75f) {
-                    true
-                } else {
-                    srcSlot.x <= dstSlot.x
-                }
+                // Thân ống nguồn ngả về phía còn nhiều chỗ trống trên màn hình:
+                // ống đích ở nửa phải -> ống nguồn đứng bên trái, nghiêng sang phải (chiều kim đồng hồ).
+                val pourFromLeft = dstCenterX >= boardW / 2f
 
                 val lipPivot = metrics.lipPivot(pourRight = pourFromLeft)
                 val targetLipY = dstSlot.y - with(density) { 18.dp.toPx() }
@@ -246,24 +277,40 @@ fun WaterSortBoard(
                     y = targetLipY - lipPivot.y,
                 )
 
-                val travelFraction = when {
-                    p < travelInEnd -> FastOutSlowInEasing.transform((p / travelInEnd).coerceIn(0f, 1f))
-                    p < tiltOutEnd -> 1f
-                    else -> 1f - FastOutSlowInEasing.transform(((p - tiltOutEnd) / (1f - tiltOutEnd)).coerceIn(0f, 1f))
+                // Ống nguồn đang được nhấc lên lúc người chơi chọn, nên bắt đầu bay từ vị trí đã nhấc
+                // (tránh bị "giật" xuống 30dp), rồi trở về đúng chỗ cũ khi rót xong.
+                val liftedSrc = Offset(srcSlot.x, srcSlot.y - liftTargetPx)
+                val (curX, curY) = when {
+                    p < travelInEnd -> {
+                        val f = FastOutSlowInEasing.transform((p / travelInEnd).coerceIn(0f, 1f))
+                        liftedSrc.x + (hoverTopLeft.x - liftedSrc.x) * f to
+                            liftedSrc.y + (hoverTopLeft.y - liftedSrc.y) * f
+                    }
+                    p < tiltOutEnd -> hoverTopLeft.x to hoverTopLeft.y
+                    else -> {
+                        val f = FastOutSlowInEasing.transform(((p - tiltOutEnd) / (1f - tiltOutEnd)).coerceIn(0f, 1f))
+                        hoverTopLeft.x + (srcSlot.x - hoverTopLeft.x) * f to
+                            hoverTopLeft.y + (srcSlot.y - hoverTopLeft.y) * f
+                    }
                 }
 
-                val tiltFraction = when {
+                // Góc nghiêng thay đổi theo lượng nước: đầy thì nghiêng ít (~50°), gần cạn thì gần 90°,
+                // giống rót thật. Trong lúc rót, góc tăng dần khi nước trong ống nguồn vơi đi.
+                val remainingBaseCount = (srcTube.size - activePour.amount).coerceAtLeast(0)
+                val remainingAnimated = activePour.amount * (1f - pourTransfer)
+                val startAngle = metrics.pourAngle(srcTube.size.toFloat(), pourRight = pourFromLeft)
+                val endAngle = metrics.pourAngle(remainingBaseCount.toFloat(), pourRight = pourFromLeft)
+                val angleDeg = when {
                     p < travelInEnd -> 0f
-                    p < tiltInEnd -> FastOutSlowInEasing.transform(((p - travelInEnd) / (tiltInEnd - travelInEnd)).coerceIn(0f, 1f))
-                    p < pourEnd -> 1f
-                    p < tiltOutEnd -> 1f - FastOutSlowInEasing.transform(((p - pourEnd) / (tiltOutEnd - pourEnd)).coerceIn(0f, 1f))
+                    p < tiltInEnd -> startAngle * FastOutSlowInEasing.transform(
+                        ((p - travelInEnd) / (tiltInEnd - travelInEnd)).coerceIn(0f, 1f)
+                    )
+                    p < pourEnd -> metrics.pourAngle(remainingBaseCount + remainingAnimated, pourRight = pourFromLeft)
+                    p < tiltOutEnd -> endAngle * (1f - FastOutSlowInEasing.transform(
+                        ((p - pourEnd) / (tiltOutEnd - pourEnd)).coerceIn(0f, 1f)
+                    ))
                     else -> 0f
                 }
-
-                val curX = srcSlot.x + (hoverTopLeft.x - srcSlot.x) * travelFraction
-                val curY = srcSlot.y + (hoverTopLeft.y - srcSlot.y) * travelFraction
-                val maxTiltDeg = 70f
-                val angleDeg = (if (pourFromLeft) maxTiltDeg else -maxTiltDeg) * tiltFraction
 
                 // Draw falling liquid stream right underneath the lip during active pour phase
                 if (p in tiltInEnd..pourEnd) {
@@ -288,6 +335,22 @@ fun WaterSortBoard(
                         strokeWidth = thickness,
                         cap = StrokeCap.Round,
                     )
+                    // Giọt bắn tóe ở chỗ dòng nước chạm mặt nước ống đích (quỹ đạo parabol)
+                    if (streamIn >= 1f) {
+                        val spread = metrics.innerWidth * 0.32f
+                        val hop = metrics.layerHeight * 0.55f
+                        for (k in 0 until 6) {
+                            val t = (((p - tiltInEnd) * 7f) + k / 6f) % 1f
+                            val side = if (k % 2 == 0) 1f else -1f
+                            val dx = side * spread * t * (0.5f + 0.1f * k)
+                            val dy = -4f * hop * t * (1f - t)
+                            drawCircle(
+                                color = streamColor.rim.copy(alpha = 0.85f * (1f - t)),
+                                radius = (thickness * 0.28f) * (1f - 0.5f * t),
+                                center = Offset(streamStartX + dx, streamEndY + dy),
+                            )
+                        }
+                    }
                     // Bright inner specular streak inside the falling stream
                     drawLine(
                         color = streamColor.rim.copy(alpha = 0.78f),
@@ -299,9 +362,7 @@ fun WaterSortBoard(
                 }
 
                 // Remaining layers in the source tube after draining the moving block
-                val remainingBaseCount = (srcTube.size - activePour.amount).coerceAtLeast(0)
                 val remainingBase = srcTube.layers.take(remainingBaseCount)
-                val remainingAnimated = activePour.amount * (1f - pourTransfer)
 
                 translate(left = curX, top = curY) {
                     rotate(degrees = angleDeg, pivot = lipPivot) {
@@ -313,6 +374,8 @@ fun WaterSortBoard(
                             animatedColor = activePour.color,
                             animatedAmount = remainingAnimated,
                             showShadow = false,
+                            tiltDegrees = angleDeg,
+                            tiltPivot = lipPivot,
                         )
                     }
                 }
