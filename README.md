@@ -67,9 +67,17 @@ Chạy kiểm thử đơn vị:
 
 ## Ảnh chụp màn hình
 
-| Trang chủ | Chọn màn chơi | Đang chơi game | Lịch sử điểm |
+| Trang chủ Góc Giải Đố | 4 trò trong Góc Giải Đố | Chơi Hành trình | Xếp Nước (trang chủ) |
 | :---: | :---: | :---: | :---: |
-| ![Home](images/screenshot_home.png) | ![Levels](images/screenshot_levels.png) | ![Game](images/screenshot_game.png) | ![History](images/screenshot_history.png) |
+| ![Home](images/screenshot_home.png) | ![4 trò](images/screenshot_home_games.png) | ![Hành trình](images/screenshot_journey.png) | ![Xếp Nước](images/screenshot_water_home.png) |
+
+| Chọn màn Xếp Nước | Đang chơi Xếp Nước | Nối Ống | Trượt Số |
+| :---: | :---: | :---: | :---: |
+| ![Levels](images/screenshot_levels.png) | ![Game](images/screenshot_game.png) | ![Nối Ống](images/screenshot_pipes.png) | ![Trượt Số](images/screenshot_slide.png) |
+
+| Tắt Đèn | Lịch sử điểm |
+| :---: | :---: |
+| ![Tắt Đèn](images/screenshot_lights.png) | ![History](images/screenshot_history.png) |
 
 ### Demo chơi game (MuMu)
 

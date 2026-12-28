@@ -92,8 +92,16 @@ Sau khi bản Water Sort 3D chạy ổn, tiếp tục trao đổi với AI để
 
 ![Góc Giải Đố - trang chủ](images/screenshot_home.png)
 
+![4 trò trong Góc Giải Đố](images/screenshot_home_games.png)
+
+![Chế độ Hành trình](images/screenshot_journey.png)
+
 ![Chọn màn chơi Xếp Nước](images/screenshot_levels.png)
 
 ![Đang chơi Xếp Nước](images/screenshot_game.png)
+
+| Nối Ống | Trượt Số | Tắt Đèn |
+| :---: | :---: | :---: |
+| ![Nối Ống](images/screenshot_pipes.png) | ![Trượt Số](images/screenshot_slide.png) | ![Tắt Đèn](images/screenshot_lights.png) |
 
 ![Lịch sử điểm](images/screenshot_history.png)
