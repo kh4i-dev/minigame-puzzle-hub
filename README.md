@@ -71,6 +71,10 @@ Chạy kiểm thử đơn vị:
 | :---: | :---: | :---: | :---: |
 | ![Home](images/screenshot_home.png) | ![Levels](images/screenshot_levels.png) | ![Game](images/screenshot_game.png) | ![History](images/screenshot_history.png) |
 
+### Demo chơi game (MuMu)
+
+![Demo chơi game trên MuMu](images/06-demo-choi-game.gif)
+
 ## Cấu trúc thư mục chính
 
 ```text
