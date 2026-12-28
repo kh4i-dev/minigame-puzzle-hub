@@ -50,6 +50,7 @@ import com.khai.watersort.ui.components.WaterSortBoard
 import com.khai.watersort.ui.components.WinOverlayDialog
 import com.khai.watersort.ui.theme.WaterColors
 import com.khai.watersort.viewmodel.GameUiState
+import kotlinx.coroutines.delay
 
 /**
  * Main gameplay screen with top bar (back, level, moves), full-height Canvas board,
@@ -77,6 +78,15 @@ fun GameScreen(
     LaunchedEffect(uiState.shake?.id) {
         if (uiState.shake != null) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
+    // Rung nhẹ khi rót: chờ tới lúc ống nghiêng xong và dòng nước bắt đầu chảy
+    // (khoảng 36% của hoạt ảnh rót 900 ms), rồi rung một nhịp ngắn, nhẹ.
+    LaunchedEffect(uiState.activePour?.id) {
+        if (uiState.activePour != null) {
+            delay(POUR_STREAM_START_MS)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
 
@@ -270,6 +280,9 @@ fun GameScreen(
         }
     }
 }
+
+/** Thời điểm dòng nước bắt đầu chảy trong hoạt ảnh rót (khớp với tiltInEnd = 0.36 của WaterSortBoard). */
+private const val POUR_STREAM_START_MS = 324L
 
 @Composable
 private fun GameActionButton(
