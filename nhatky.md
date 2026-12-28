@@ -85,3 +85,15 @@ Cài APK lên máy ảo **MuMu Player** (Android 15) qua `adb install -r`, kết
 Demo điều khiển chơi game trực tiếp trên máy ảo (nhấn Bắt đầu chơi, chọn — rót nước giữa các ống):
 
 ![Demo chơi game trên MuMu](images/06-demo-choi-game.gif)
+
+## Bước 7 (cập nhật). Nâng cấp v2: Góc Giải Đố
+
+Sau khi bản Water Sort 3D chạy ổn, tiếp tục trao đổi với AI để nâng cấp thành **Góc Giải Đố** gồm **4 trò** (Xếp Nước, Nối Ống, Trượt Số, Tắt Đèn), thêm chế độ **Hành trình** 10 chương, **Khó ngẫu nhiên** cho Xếp Nước, nút **Chơi lại từ đầu** và rung nhẹ khi rót/thắng. Các thay đổi nằm trên nhánh `v2` rồi được gộp vào `main`; bản APK được build lại và cài lên máy ảo MuMu để chụp ảnh.
+
+![Góc Giải Đố - trang chủ](images/screenshot_home.png)
+
+![Chọn màn chơi Xếp Nước](images/screenshot_levels.png)
+
+![Đang chơi Xếp Nước](images/screenshot_game.png)
+
+![Lịch sử điểm](images/screenshot_history.png)
